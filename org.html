@@ -81,6 +81,12 @@ table.list-table tr.clickable{cursor:pointer}
 .res-no-box{display:flex;align-items:center;gap:10px}
 .res-no-box input{max-width:100px}
 .error-msg{background:#fef2f2;color:#dc2626;border:1px solid #fecaca;border-radius:7px;padding:10px 14px;font-size:13px;margin-bottom:14px;display:none}
+.docs-guide{background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:8px;padding:12px 16px;margin-top:10px;font-size:13px}
+.docs-guide-title{font-weight:700;color:#1d4ed8;margin-bottom:8px;font-size:13px}
+.docs-guide-item{margin-bottom:6px}
+.docs-guide-item .cat-name{font-weight:700;color:#1a3a5c;margin-right:4px}
+.docs-guide-item .doc-list{color:#374151}
+.docs-guide-warn{background:#fffbeb;border:1.5px solid #fcd34d;border-radius:8px;padding:10px 14px;margin-top:8px;font-size:12px;color:#92400e}
 
 /* Print styles */
 @media print {
@@ -173,6 +179,11 @@ table.list-table tr.clickable{cursor:pointer}
       </table>
     </div>
     <button class="btn btn-secondary" style="margin-top:10px;font-size:13px" onclick="addItemRow()">+ 행 추가</button>
+    <div id="docsGuide" style="display:none" class="docs-guide">
+      <div class="docs-guide-title">📎 비목별 필요 증빙서류</div>
+      <div id="docsGuideBody"></div>
+      <div class="docs-guide-warn">⚠️ 증빙서류는 반드시 아래 첨부파일에 업로드해 주세요.</div>
+    </div>
     <div class="form-group" style="margin-top:16px">
       <label>첨부파일 (이미지)</label>
       <input type="file" id="attachInput" accept="image/*" multiple style="border:none;padding:0;background:none;cursor:pointer">
@@ -251,6 +262,21 @@ const SUPABASE_KEY = 'sb_publishable_qAYD9ChzY5E5x14isSpYlQ_5_EFUnvg';
 const { createClient } = supabase;
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 
+const DOCS_GUIDE = {
+  '강사비':      ['강사료 영수증','강사계약서 또는 위촉서','통장사본','신분증 사본','강의확인서(참석자명단)'],
+  '단순인건비':  ['급여명세서','근로계약서','통장사본','신분증 사본'],
+  '임차비':      ['임대차계약서 또는 사용허가서','사용료 영수증(세금계산서)'],
+  '물품구입비':  ['영수증 또는 세금계산서','견적서(30만원 이상)','물품수령확인서'],
+  '홍보비':      ['영수증 또는 세금계산서','견적서(30만원 이상)','결과물 사진 또는 사본'],
+  '교통비':      ['교통카드 영수증 또는 주유영수증','이동경로 확인서'],
+  '식비':        ['영수증','참석자 명단'],
+  '인쇄비':      ['영수증 또는 세금계산서','견적서','결과물 사본'],
+  '다과비':      ['영수증','참석자 명단'],
+  '송금수수료':  ['이체확인증(인터넷뱅킹 이체내역)'],
+  '사무용품비':  ['영수증 또는 세금계산서'],
+  '기타':        ['관련 영수증','지출 목적 확인서'],
+};
+
 let orgCode = '', orgProfile = null, resolutions = [], attachments = {};
 let currentResNo = null;
 let pendingAttachments = []; // {name, type, data} not yet saved
@@ -313,6 +339,7 @@ function renderItemRows(items) {
   const tbody = document.getElementById('itemsBody');
   tbody.innerHTML = '';
   items.forEach((item, i) => addItemRow(item, i + 1, opts));
+  updateDocsGuide();
 }
 
 function addItemRow(item, idx, opts) {
@@ -325,7 +352,7 @@ function addItemRow(item, idx, opts) {
   const row = document.createElement('tr');
   row.innerHTML = `
     <td class="cen" style="text-align:center;min-width:30px">${rowIdx}</td>
-    <td><select class="item-cat" style="min-width:90px"><option value="">선택</option>${opts}</select></td>
+    <td><select class="item-cat" style="min-width:90px" onchange="updateDocsGuide()"><option value="">선택</option>${opts}</select></td>
     <td><input class="item-purpose" type="text" placeholder="목적"></td>
     <td><input class="item-vendor" type="text" placeholder="수령인"></td>
     <td><input class="item-account" type="text" placeholder="계좌번호"></td>
@@ -343,6 +370,18 @@ function addItemRow(item, idx, opts) {
   }
   tbody.appendChild(row);
   renumberRows();
+}
+
+function updateDocsGuide() {
+  const cats = [...new Set(Array.from(document.querySelectorAll('.item-cat')).map(s => s.value).filter(Boolean))];
+  const guide = document.getElementById('docsGuide');
+  const body = document.getElementById('docsGuideBody');
+  if (!cats.length) { guide.style.display = 'none'; return; }
+  guide.style.display = 'block';
+  body.innerHTML = cats.map(cat => {
+    const docs = DOCS_GUIDE[cat] || ['관련 영수증'];
+    return `<div class="docs-guide-item"><span class="cat-name">[${cat}]</span><span class="doc-list">${docs.join(' · ')}</span></div>`;
+  }).join('');
 }
 
 function removeItemRow(btn) {
