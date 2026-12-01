@@ -87,6 +87,14 @@ table.list-table tr.clickable{cursor:pointer}
 .docs-guide-item .cat-name{font-weight:700;color:#1a3a5c;margin-right:4px}
 .docs-guide-item .doc-list{color:#374151}
 .docs-guide-warn{background:#fffbeb;border:1.5px solid #fcd34d;border-radius:8px;padding:10px 14px;margin-top:8px;font-size:12px;color:#92400e}
+.payroll-section{background:#f0fdf4;border:1.5px solid #86efac;border-radius:8px;padding:14px 16px;margin-top:12px}
+.payroll-title{font-weight:700;color:#065f46;margin-bottom:10px;font-size:13px}
+.payroll-table{width:100%;border-collapse:collapse;font-size:12px;overflow-x:auto;display:block}
+.payroll-table th{background:#dcfce7;padding:6px 8px;border:1px solid #86efac;font-weight:600;color:#065f46;white-space:nowrap;text-align:center}
+.payroll-table td{padding:4px 6px;border:1px solid #86efac;vertical-align:middle}
+.payroll-table td input,.payroll-table td select{padding:4px 6px;font-size:12px;border-width:1px;border-radius:4px}
+.payroll-table td input.readonly-amt{background:#f1f5f9;color:#374151;text-align:right}
+.pr-tax-auto{background:#f1f5f9!important;color:#374151}
 
 /* Print styles */
 @media print {
@@ -184,6 +192,21 @@ table.list-table tr.clickable{cursor:pointer}
       <div id="docsGuideBody"></div>
       <div class="docs-guide-warn">⚠️ 증빙서류는 반드시 아래 첨부파일에 업로드해 주세요.</div>
     </div>
+    <!-- 인건비 지급내역서 -->
+    <div id="payrollSection" style="display:none" class="payroll-section">
+      <div class="payroll-title">📋 인건비 지급내역서</div>
+      <div style="overflow-x:auto">
+        <table class="payroll-table">
+          <thead><tr>
+            <th>비목</th><th>성명</th><th>주민번호(앞7자리)</th><th>연락처</th>
+            <th>은행/계좌번호</th><th>세금구분</th><th>세전금액</th><th>원천징수액</th><th>실지급액</th><th></th>
+          </tr></thead>
+          <tbody id="payrollBody"></tbody>
+        </table>
+      </div>
+      <button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="addPayrollRow()">+ 수령인 추가</button>
+      <div style="font-size:11px;color:#065f46;margin-top:6px">※ 원천징수: 기타소득 8.8% / 사업소득 3.3% 선택 시 자동계산</div>
+    </div>
     <div class="form-group" style="margin-top:16px">
       <label>첨부파일 (이미지)</label>
       <input type="file" id="attachInput" accept="image/*" multiple style="border:none;padding:0;background:none;cursor:pointer">
@@ -277,10 +300,12 @@ const DOCS_GUIDE = {
   '기타':        ['지출결의서','관련 영수증','지출 목적 확인서'],
 };
 
+const PERSONNEL_CATS = ['강사비','회의참석비','단순인건비','원고료'];
+
 let orgCode = '', orgProfile = null, resolutions = [], attachments = {};
 let currentResNo = null;
-let pendingAttachments = []; // {name, type, data} not yet saved
-let removedAttachNames = []; // names to delete from DB on save
+let pendingAttachments = [];
+let removedAttachNames = [];
 
 async function init() {
   const { data: { session } } = await sb.auth.getSession();
@@ -331,6 +356,7 @@ function newResolution() {
   document.getElementById('attachPreview').innerHTML = '';
   document.getElementById('entryErr').style.display = 'none';
   renderItemRows([{}]);
+  renderPayroll([]);
 }
 
 function renderItemRows(items) {
@@ -376,12 +402,74 @@ function updateDocsGuide() {
   const cats = [...new Set(Array.from(document.querySelectorAll('.item-cat')).map(s => s.value).filter(Boolean))];
   const guide = document.getElementById('docsGuide');
   const body = document.getElementById('docsGuideBody');
-  if (!cats.length) { guide.style.display = 'none'; return; }
-  guide.style.display = 'block';
-  body.innerHTML = cats.map(cat => {
-    const docs = DOCS_GUIDE[cat] || ['관련 영수증'];
-    return `<div class="docs-guide-item"><span class="cat-name">[${cat}]</span><span class="doc-list">${docs.join(' · ')}</span></div>`;
-  }).join('');
+  if (!cats.length) { guide.style.display = 'none'; } else {
+    guide.style.display = 'block';
+    body.innerHTML = cats.map(cat => {
+      const docs = DOCS_GUIDE[cat] || ['관련 영수증'];
+      return `<div class="docs-guide-item"><span class="cat-name">[${cat}]</span><span class="doc-list">${docs.join(' · ')}</span></div>`;
+    }).join('');
+  }
+  // 인건비성 비목이 있으면 지급내역서 패널 표시
+  const hasPersonnel = cats.some(c => PERSONNEL_CATS.includes(c));
+  document.getElementById('payrollSection').style.display = hasPersonnel ? 'block' : 'none';
+}
+
+// ====== Payroll (지급내역서) ======
+function renderPayroll(payroll) {
+  document.getElementById('payrollBody').innerHTML = '';
+  (payroll || []).forEach(p => addPayrollRow(p));
+}
+
+function addPayrollRow(data = {}) {
+  const tbody = document.getElementById('payrollBody');
+  const opts = PERSONNEL_CATS.map(c =>
+    `<option value="${c}"${data.category===c?' selected':''}>${c}</option>`).join('');
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><select class="pr-cat" onchange="syncPayrollCat(this)" style="min-width:85px"><option value="">선택</option>${opts}</select></td>
+    <td><input class="pr-name" type="text" value="${data.name||''}" placeholder="성명" style="min-width:70px"></td>
+    <td><input class="pr-idno" type="text" value="${data.id_no||''}" placeholder="800101-1" maxlength="8" style="min-width:90px"></td>
+    <td><input class="pr-phone" type="text" value="${data.phone||''}" placeholder="010-0000-0000" style="min-width:110px"></td>
+    <td><input class="pr-bank" type="text" value="${data.bank||''}" placeholder="국민 123-456-789" style="min-width:140px"></td>
+    <td><select class="pr-taxtype" onchange="calcPayrollTax(this.closest('tr'))" style="min-width:120px">
+      <option value="8.8"${(data.tax_type||'8.8')==='8.8'?' selected':''}>기타소득 8.8%</option>
+      <option value="3.3"${data.tax_type==='3.3'?' selected':''}>사업소득 3.3%</option>
+      <option value="0"${data.tax_type==='0'?' selected':''}>비과세</option>
+    </select></td>
+    <td><input class="pr-gross" type="text" value="${data.gross?(+data.gross).toLocaleString():''}" placeholder="0" oninput="fmtAmt(this);calcPayrollTax(this.closest('tr'))" style="min-width:90px;text-align:right"></td>
+    <td><input class="pr-tax pr-tax-auto" type="text" value="${data.tax?(+data.tax).toLocaleString():''}" readonly style="min-width:80px;text-align:right"></td>
+    <td><input class="pr-net pr-tax-auto" type="text" value="${data.net?(+data.net).toLocaleString():''}" readonly style="min-width:80px;text-align:right"></td>
+    <td><button class="btn btn-danger btn-sm" onclick="this.closest('tr').remove()">×</button></td>`;
+  tbody.appendChild(tr);
+  if (data.gross) calcPayrollTax(tr);
+}
+
+function calcPayrollTax(tr) {
+  const gross = parseInt(String(tr.querySelector('.pr-gross').value).replace(/,/g,'')) || 0;
+  const rate = parseFloat(tr.querySelector('.pr-taxtype').value) / 100;
+  const tax = Math.floor(gross * rate);
+  tr.querySelector('.pr-tax').value = tax ? tax.toLocaleString() : '';
+  tr.querySelector('.pr-net').value = gross ? (gross - tax).toLocaleString() : '';
+}
+
+function syncPayrollCat(sel) {
+  // 비목 선택 시 payrollSection 가시성 재확인
+  const hasPersonnel = Array.from(document.querySelectorAll('.pr-cat')).some(s => s.value);
+  document.getElementById('payrollSection').style.display = hasPersonnel ? 'block' : 'none';
+}
+
+function collectPayroll() {
+  return Array.from(document.querySelectorAll('#payrollBody tr')).map(r => ({
+    category: r.querySelector('.pr-cat').value,
+    name: r.querySelector('.pr-name').value,
+    id_no: r.querySelector('.pr-idno').value,
+    phone: r.querySelector('.pr-phone').value,
+    bank: r.querySelector('.pr-bank').value,
+    tax_type: r.querySelector('.pr-taxtype').value,
+    gross: parseInt(String(r.querySelector('.pr-gross').value).replace(/,/g,'')) || 0,
+    tax: parseInt(String(r.querySelector('.pr-tax').value).replace(/,/g,'')) || 0,
+    net: parseInt(String(r.querySelector('.pr-net').value).replace(/,/g,'')) || 0,
+  })).filter(p => p.name || p.gross);
 }
 
 function removeItemRow(btn) {
@@ -486,10 +574,11 @@ async function saveResolution() {
     ...pendingAttachments.map(a => a.name)
   ];
 
+  const payroll = collectPayroll();
   const { error } = await sb.from('resolutions').upsert({
     org_code: orgCode, res_no: resNo,
     plan_date: planDate, pay_date: payDate,
-    items, attachment_names: allAttachNames,
+    items, payroll, attachment_names: allAttachNames,
     updated_at: new Date().toISOString()
   }, { onConflict: 'org_code,res_no' });
 
@@ -530,6 +619,7 @@ async function loadResolutionForEdit(r) {
   document.getElementById('planDate').value = r.plan_date || '';
   document.getElementById('payDate').value = r.pay_date || '';
   renderItemRows(r.items || [{}]);
+  renderPayroll(r.payroll || []);
   await loadAttachmentsFor(r.res_no);
   renderAttachPreview();
   switchTab('entry', document.querySelectorAll('.tab-btn')[0]);
@@ -711,6 +801,45 @@ async function changePass() {
 }
 
 // ====== Print ======
+function buildPayrollPrint(payroll, p) {
+  if (!payroll || !payroll.length) return '';
+  const TAX_LABEL = { '8.8': '기타소득 8.8%', '3.3': '사업소득 3.3%', '0': '비과세' };
+  const rows = payroll.map((pr, i) => `<tr>
+    <td style="text-align:center">${i+1}</td>
+    <td>${pr.category||''}</td>
+    <td>${pr.name||''}</td>
+    <td>${pr.id_no||''}</td>
+    <td>${pr.phone||''}</td>
+    <td>${pr.bank||''}</td>
+    <td style="text-align:center">${TAX_LABEL[pr.tax_type]||''}</td>
+    <td style="text-align:right">${pr.gross?(+pr.gross).toLocaleString():''}</td>
+    <td style="text-align:right">${pr.tax?(+pr.tax).toLocaleString():''}</td>
+    <td style="text-align:right">${pr.net?(+pr.net).toLocaleString():''}</td>
+  </tr>`).join('');
+  const totalGross = payroll.reduce((s,pr)=>s+(+pr.gross||0),0);
+  const totalTax = payroll.reduce((s,pr)=>s+(+pr.tax||0),0);
+  const totalNet = payroll.reduce((s,pr)=>s+(+pr.net||0),0);
+  return `<div style="page-break-before:always"></div>
+  <div class="print-header" style="margin-top:0">
+    <div class="print-org">${p.org_name||''}</div>
+    <div class="print-title" style="font-size:18px;letter-spacing:8px">인건비 지급내역서</div>
+  </div>
+  <table class="print-table" style="font-size:11px">
+    <thead><tr>
+      <th>No</th><th>비목</th><th>성명</th><th>주민번호(앞7)</th><th>연락처</th>
+      <th>은행/계좌번호</th><th>세금구분</th><th>세전금액</th><th>원천징수</th><th>실지급액</th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+    <tfoot><tr>
+      <td colspan="7" style="text-align:right;font-weight:700">합 계</td>
+      <td style="text-align:right;font-weight:700">${totalGross.toLocaleString()}</td>
+      <td style="text-align:right;font-weight:700">${totalTax.toLocaleString()}</td>
+      <td style="text-align:right;font-weight:700">${totalNet.toLocaleString()}</td>
+    </tr></tfoot>
+  </table>
+  <div style="margin-top:16px;font-size:12px">위와 같이 인건비를 지급하였음을 확인합니다.</div>`;
+}
+
 async function printResolution() {
   const resNo = String(document.getElementById('resNo').value).trim();
   if (!resNo) { showError('entryErr', '결의번호를 입력하세요.'); return; }
@@ -782,7 +911,8 @@ async function printResolution() {
         </div>
       </div>
     </div>
-    ${attachHtml}`;
+    ${attachHtml}
+    ${buildPayrollPrint(collectPayroll(), p)}`;
 
   document.getElementById('printArea').style.display = 'block';
   window.print();
