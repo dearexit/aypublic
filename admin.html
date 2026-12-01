@@ -170,7 +170,7 @@ tr:hover td{background:#f8fafc}
         <div class="field"><label>지원기관</label><input id="f_agency" value="안양시공익활동지원센터"></div>
         <div class="field"><label>대표자명</label><input id="f_repName" placeholder="대표자명"></div>
         <div class="field"><label>담당자명</label><input id="f_manager" placeholder="담당자명"></div>
-        <div class="field"><label>총예산 (원)</label><input id="f_totalBudget" type="number" placeholder="0"></div>
+        <div class="field"><label>총예산 (원)</label><input id="f_totalBudget" type="text" placeholder="0" oninput="fmtAmt(this)"></div>
       </div>
       <div style="margin-top:16px">
         <div style="font-size:13px;font-weight:600;color:#374151;margin-bottom:8px">항목별 예산 <button class="btn btn-outline btn-sm" onclick="addBudgetRow()">+ 추가</button></div>
@@ -196,6 +196,10 @@ const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 let allOrgs = [];
 let allResolutions = [];
 let editingOrgCode = null;
+
+const BUDGET_CATS = ['강사비','단순인건비','임차비','물품구입비','홍보비','교통비','식비','인쇄비','다과비','송금수수료','사무용품비','기타'];
+function fmtAmt(el){const v=el.value.replace(/[^0-9]/g,'');el.value=v?Number(v).toLocaleString():'';}
+function parseAmt(v){return parseInt(String(v).replace(/,/g,''))||0;}
 
 // ── Init ──────────────────────────────────────────────
 (async () => {
@@ -407,7 +411,7 @@ function openOrgForm(orgCode) {
       document.getElementById('f_agency').value = org.agency || '안양시공익활동지원센터';
       document.getElementById('f_repName').value = org.rep_name || '';
       document.getElementById('f_manager').value = org.manager || '';
-      document.getElementById('f_totalBudget').value = org.total_budget || 0;
+      document.getElementById('f_totalBudget').value = (org.total_budget||0).toLocaleString();
       renderBudgetRows(org.budget || {});
     }
   } else {
@@ -435,8 +439,10 @@ function addBudgetRow(cat='', amt='') {
   const container = document.getElementById('budgetRows');
   const div = document.createElement('div');
   div.className = 'budget-row';
-  div.innerHTML = `<input class="budget-cat" placeholder="비목명 (예: 강사비)" value="${esc(String(cat))}">
-    <input class="budget-amt" type="number" placeholder="금액" value="${amt}" style="border:1.5px solid #d1d5db;border-radius:7px;padding:7px 9px;font-size:13px;outline:none">
+  const opts = BUDGET_CATS.map(c=>`<option value="${c}"${c===cat?'selected':''}>${c}</option>`).join('');
+  const fmtVal = amt ? Number(amt).toLocaleString() : '';
+  div.innerHTML = `<select class="budget-cat" style="border:1.5px solid #d1d5db;border-radius:7px;padding:7px 9px;font-size:13px;outline:none;font-family:inherit;background:#fff"><option value="">-- 비목 선택 --</option>${opts}</select>
+    <input class="budget-amt" type="text" placeholder="금액" value="${fmtVal}" oninput="fmtAmt(this)" style="border:1.5px solid #d1d5db;border-radius:7px;padding:7px 9px;font-size:13px;outline:none">
     <button onclick="this.closest('.budget-row').remove()" style="background:#fee2e2;color:#dc2626;border:none;border-radius:6px;cursor:pointer;font-size:16px;line-height:1;padding:4px 8px">×</button>`;
   container.appendChild(div);
 }
@@ -449,7 +455,7 @@ async function saveOrgProfile() {
   const budget = {};
   document.querySelectorAll('.budget-row').forEach(row => {
     const cat = row.querySelector('.budget-cat').value.trim();
-    const amt = parseInt(row.querySelector('.budget-amt').value) || 0;
+    const amt = parseAmt(row.querySelector('.budget-amt').value);
     if (cat) budget[cat] = amt;
   });
 
@@ -461,7 +467,7 @@ async function saveOrgProfile() {
     agency: document.getElementById('f_agency').value.trim() || '안양시공익활동지원센터',
     rep_name: document.getElementById('f_repName').value.trim(),
     manager: document.getElementById('f_manager').value.trim(),
-    total_budget: parseInt(document.getElementById('f_totalBudget').value) || 0,
+    total_budget: parseAmt(document.getElementById('f_totalBudget').value),
     budget,
     drafter: { pos: '담당자', name: document.getElementById('f_manager').value.trim() },
     approver: { pos: '대표', name: document.getElementById('f_repName').value.trim() },
