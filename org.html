@@ -13,6 +13,9 @@ header{background:#1a3a5c;color:#fff;padding:12px 20px;display:flex;align-items:
 .header-sub{font-size:12px;opacity:.75;margin-top:2px}
 .logout-btn{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:6px;padding:6px 14px;font-size:13px;cursor:pointer}
 .logout-btn:hover{background:rgba(255,255,255,.25)}
+.header-tools{display:flex;align-items:center;gap:8px}
+.icon-btn{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:5px}
+.icon-btn:hover{background:rgba(255,255,255,.25)}
 .tabs{background:#fff;border-bottom:2px solid #e2e8f0;display:flex;padding:0 16px;overflow-x:auto}
 .tab-btn{padding:12px 20px;font-size:14px;font-weight:600;color:#64748b;border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;white-space:nowrap}
 .tab-btn.active{color:#2563eb;border-bottom-color:#2563eb}
@@ -134,7 +137,17 @@ table.list-table tr.clickable{cursor:pointer}
     <div class="header-title" id="hdrOrg">지출결의서 시스템</div>
     <div class="header-sub" id="hdrProj">로딩 중...</div>
   </div>
-  <button class="logout-btn" onclick="doLogout()">로그아웃</button>
+  <div class="header-tools">
+    <a class="icon-btn" href="https://supabase.com/dashboard/project/qketdwthtklddtwedxtw" target="_blank" title="Supabase 대시보드">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M11.9 1.036c-.015-.986-1.26-1.41-1.874-.637L.764 12.05C.004 13.027.692 14.5 1.902 14.5h9.198l.012 8.464c.015.986 1.26 1.41 1.874.637l9.262-11.652c.76-.977.072-2.45-1.138-2.45h-9.197L11.9 1.036z"/></svg>
+      Supabase
+    </a>
+    <a class="icon-btn" href="https://github.com/dearexit/aypublic" target="_blank" title="GitHub 리포지토리">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
+      GitHub
+    </a>
+    <button class="logout-btn" onclick="doLogout()">로그아웃</button>
+  </div>
 </header>
 <div class="tabs">
   <button class="tab-btn active" onclick="switchTab('entry',this)">📝 지출입력</button>
